@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Finance Tracker</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #4361ee;
+            --secondary-color: #3f37c9;
+            --success-color: #4cc9f0;
+            --danger-color: #f72585;
+            --warning-color: #f8961e;
+            --info-color: #4895ef;
+            --light-bg: #f8f9fa;
+            --light-text: #212529;
+            --dark-bg: #121212;
+            --dark-text: #f8f9fa;
+            --card-bg-light: #ffffff;
+            --card-bg-dark: #1e1e1e;
+            --border-light: #dee2e6;
+            --border-dark: #444;
+            --transition: all 0.3s ease;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: var(--transition);
+            background-color: var(--light-bg);
+            color: var(--light-text);
+        }
+
+        body.dark-mode {
+            background-color: var(--dark-bg);
+            color: var(--dark-text);
+        }
+
+        .navbar, .footer {
+            background-color: var(--primary-color);
+            transition: var(--transition);
+        }
+
+        .sidebar {
+            height: calc(100vh - 56px);
+            position: sticky;
+            top: 56px;
+            transition: var(--transition);
+            background-color: var(--card-bg-light);
+            border-right: 1px solid var(--border-light);
+        }
+
+        .dark-mode .sidebar {
+            background-color: var(--card-bg-dark);
+            border-right: 1px solid var(--border-dark);
+        }
+
+        .sidebar .nav-link {
+            color: var(--light-text);
+            border-radius: 0.375rem;
+            margin: 0.25rem 0.5rem;
+            transition: var(--transition);
+        }
+
+        .dark-mode .sidebar .nav-link {
+            color: var(--dark-text);
+            
+        }
+
+        .sidebar .nav-link:hover, .sidebar .nav-link.active {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .card {
+            transition: var(--transition);
+            background-color: var(--card-bg-light);
+            border: 1px solid var(--border-light);
+            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+        }
+
+        .dark-mode .card {
+            background-color: var(--card-bg-dark);
+            border: 1px solid var(--border-dark);
+        }
+
+        .stat-card {
+            border-top: 4px solid var(--primary-color);
+            border-radius: 0.5rem;
+        }
+
+        .stat-card.income {
+            border-top-color: var(--success-color);
+            
+        }
+
+        .stat-card.expense {
+            border-top-color: var(--danger-color);
+        }
+
+        .stat-card.balance {
+            border-top-color: var(--warning-color);
+        }
+
+        .form-control, .form-select {
+            transition: var(--transition);
+            background-color: var(--card-bg-light);
+            color: var(--light-text);
+            border: 1px solid var(--border-light);
+        }
+
+        .dark-mode .form-control, .dark-mode .form-select {
+            background-color: var(--card-bg-dark);
+            color: var(--dark-text);
+            border: 1px solid var(--border-dark);
+        }
+
+        .table {
+            transition: var(--transition);
+            color: var(--light-text);
+        }
+
+        .dark-mode .table {
+            color: var(--dark-text);
+        }
+
+        .dark-mode .table-hover tbody tr:hover {
+            background-color: rgba(255, 255, 255, 0.075);
+        }
+
+        .btn-toggle {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            transition: var(--transition);
+        }
+
+        .transaction-table {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        .modal-content {
+            transition: var(--transition);
+            background-color: var(--card-bg-light);
+            color: var(--light-text);
+        }
+
+        .dark-mode .modal-content {
+            background-color: var(--card-bg-dark);
+            color: var(--dark-text);
+        }
+
+        /* Animation for transactions */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .transaction-item {
+            animation: fadeIn 0.3s ease;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .sidebar {
+                height: auto;
+                position: static;
+            }
+            
+            .content {
+                margin-left: 0 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark sticky-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-chart-line me-2"></i>
+                <span>AIM FinTrack</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarContent">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link page-link active" href="#" data-page="dashboard">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link page-link" href="#" data-page="transactions">Transactions</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link page-link" href="#" data-page="charts">Charts</a>
+                    </li>
+                </ul>
+                <div class="d-flex align-items-center">
+                    <button class="btn-toggle me-3" id="themeToggle">
+                        <i class="fas fa-moon"></i>
+                    </button>
+                    <span class="navbar-text" id="currentDate"></span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-lg-2 col-md-3 p-0 sidebar">
+                <div class="d-flex flex-column p-3">
+                    <ul class="nav nav-pills flex-column mb-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link active page-link" data-page="dashboard">
+                                <i class="fas fa-home me-2"></i>
+                                Dashboard
+                            </a>
+                        </li>
+                        <li>
+                            <a href="#" class="nav-link page-link" data-page="transactions">
+                                <i class="fas fa-exchange-alt me-2"></i>
+                                Transactions
+                            </a>
+                        </li>
+                        <li>
+                            <a href="#" class="nav-link page-link" data-page="charts">
+                                <i class="fas fa-chart-pie me-2"></i>
+                                Charts
+                            </a>
+                        </li>
+                        <li>
+                            <a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#addTransactionModal">
+                                <i class="fas fa-plus-circle me-2"></i>
+                                Add Transaction
+                            </a>
+                        </li>
+                    </ul>
+                    <hr>
+                    <div class="mb-3">
+                        <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted ">
+                            <span>Summary</span>
+                        </h6>
+                        <ul class="nav nav-pills flex-column small" id="summaryList">
+                            <li class="nav-item d-flex justify-content-between px-3 py-1">
+                                <span>Income:</span>
+                                <span class="text-success" id="sidebarIncome">$0.00</span>
+                            </li>
+                            <li class="nav-item d-flex justify-content-between px-3 py-1">
+                                <span>Expenses:</span>
+                                <span class="text-danger" id="sidebarExpense">$0.00</span>
+                            </li>
+                            <li class="nav-item d-flex justify-content-between px-3 py-1">
+                                <span>Balance:</span>
+                                <span class="text-warning" id="sidebarBalance">$0.00</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <br>
+                    <br>
+                    <br>
+                    <br>
+                    <br>
+                    <br>
+                    <br>
+                    <br>
+                    <br>
+                    <li class="nav-item">
+                                Made by Almera Irfan
+                            </a>
+                        </li>
+                </div>
+            </div>
+
+            <!-- Main Content -->
+            <div class="col-lg-10 col-md-9 content ms-sm-auto px-4 py-3">
+                <!-- Dashboard Page -->
+                <div class="page active" id="dashboard">
+                    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                        <h1 class="h2">Dashboard</h1>
+                        <div class="btn-toolbar mb-2 mb-md-0">
+                            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#addTransactionModal">
+                                <i class="fas fa-plus me-1"></i> Add Transaction
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Stats Cards -->
+                    <div class="row mb-4">
+                        <div class="col-md-4">
+                            <div class="card stat-card income h-100">
+                                <div class="card-body">
+                                    <div class="row align-items-center">
+                                        <div class="col">
+                                            <h6 class="card-title text-muted mb-0 text-white">Total Income</h6>
+                                            <h3 class="font-weight-bold mb-0 text-success" id="totalIncome">$0.00</h3>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card stat-card expense h-100">
+                                <div class="card-body">
+                                    <div class="row align-items-center">
+                                        <div class="col">
+                                            <h6 class="card-title text-muted mb-0">Total Expenses</h6>
+                                            <h3 class="font-weight-bold mb-0 text-danger" id="totalExpense">$0.00</h3>
+                                        </div>
+                                       
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card stat-card balance h-100">
+                                <div class="card-body">
+                                    <div class="row align-items-center">
+                                        <div class="col">
+                                            <h6 class="card-title text-muted mb-0">Balance</h6>
+                                            <h3 class="font-weight-bold mb-0 text-warning" id="totalBalance">$0.00</h3>
+                                        </div>
+                                        
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Row -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <h6>Expense by Category</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="chart-container">
+                                        <canvas id="categoryChart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <h6>Monthly Trends</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="chart-container">
+                                        <canvas id="trendChart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Transactions -->
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0">Recent Transactions</h6>
+                            <a href="#" class="page-link" data-page="transactions">View All</a>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover" id="recentTransactions">
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Description</th>
+                                            <th>Category</th>
+                                            <th>Amount</th>
+                                            <th>Type</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <!-- Recent transactions will be populated here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Transactions Page -->
+                <div class="page" id="transactions">
+                    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                        <h1 class="h2">Transactions</h1>
+                        <div class="btn-toolbar mb-2 mb-md-0">
+                            <div class="btn-group me-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#addTransactionModal">
+                                    <i class="fas fa-plus me-1"></i> Add New
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Filters -->
+                    <div class="card mb-4">
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <div class="form-group">
+                                        <label for="searchInput" class="form-label">Search</label>
+                                        <input type="text" class="form-control" id="searchInput" placeholder="Search transactions...">
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-group">
+                                        <label for="typeFilter" class="form-label">Type</label>
+                                        <select class="form-select" id="typeFilter">
+                                            <option value="">All Types</option>
+                                            <option value="income">Income</option>
+                                            <option value="expense">Expense</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-group">
+                                        <label for="categoryFilter" class="form-label">Category</label>
+                                        <select class="form-select" id="categoryFilter">
+                                            <option value="">All Categories</option>
+                                            <!-- Categories will be populated dynamically -->
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-group">
+                                        <label for="dateFilter" class="form-label">Date Range</label>
+                                        <select class="form-select" id="dateFilter">
+                                            <option value="">All Time</option>
+                                            <option value="7">Last 7 Days</option>
+                                            <option value="30">Last 30 Days</option>
+                                            <option value="90">Last 90 Days</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Transactions Table -->
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="table-responsive transaction-table">
+                                <table class="table table-hover" id="transactionsTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Description</th>
+                                            <th>Category</th>
+                                            <th>Amount</th>
+                                            <th>Type</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <!-- Transactions will be populated here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Page -->
+                <div class="page" id="charts">
+                    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                        <h1 class="h2">Charts & Analytics</h1>
+                    </div>
+
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <h6>Expense Distribution</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="chart-container">
+                                        <canvas id="expensePieChart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <h6>Income vs Expenses</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="chart-container">
+                                        <canvas id="incomeExpenseChart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6>Monthly Cash Flow</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="chart-container" style="height: 400px;">
+                                        <canvas id="monthlyTrendChart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Transaction Modal -->
+    <div class="modal fade" id="addTransactionModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add Transaction</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="transactionForm">
+                        <input type="hidden" id="transactionId">
+                        <div class="mb-3">
+                            <label for="transactionType" class="form-label">Type</label>
+                            <select class="form-select" id="transactionType" required>
+                                <option value="">Select Type</option>
+                                <option value="income">Income</option>
+                                <option value="expense">Expense</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="transactionDate" class="form-label">Date</label>
+                            <input type="date" class="form-control" id="transactionDate" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="transactionDescription" class="form-label">Description</label>
+                            <input type="text" class="form-control" id="transactionDescription" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="transactionCategory" class="form-label">Category</label>
+                            <select class="form-select" id="transactionCategory" required>
+                                <option value="">Select Category</option>
+                                <!-- Categories will be populated dynamically -->
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="transactionAmount" class="form-label">Amount</label>
+                            <input type="number" step="0.01" class="form-control" id="transactionAmount" required>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="deleteTransactionBtn" style="display: none;">Delete</button>
+                    <button type="button" class="btn btn-primary" id="saveTransactionBtn">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // ES6+ Features: Classes, arrow functions, template literals, destructuring, etc.
+        class FinanceTracker {
+            constructor() {
+                this.transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+                this.categories = {
+                    income: ['Salary', 'Freelance', 'Investment', 'Gift', 'Other'],
+                    expense: ['Food', 'Transport', 'Entertainment', 'Utilities', 'Rent', 'Healthcare', 'Education', 'Other']
+                };
+                
+                this.init();
+            }
+
+            init() {
+                this.setCurrentDate();
+                this.setupEventListeners();
+                this.loadTransactions();
+                this.populateCategoryFilters();
+                this.updateSummary();
+                this.renderCharts();
+            }
+
+            setCurrentDate() {
+                const now = new Date();
+                document.getElementById('currentDate').textContent = now.toLocaleDateString('en-US', { 
+                    weekday: 'long', 
+                    year: 'numeric', 
+                    month: 'long', 
+                    day: 'numeric' 
+                });
+            }
+
+            setupEventListeners() {
+                // Theme toggle
+                document.getElementById('themeToggle').addEventListener('click', () => this.toggleTheme());
+                
+                // Page navigation
+                document.querySelectorAll('.page-link').forEach(link => {
+                    link.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        const page = e.target.getAttribute('data-page');
+                        if (page) this.showPage(page);
+                    });
+                });
+
+                // Transaction form
+                document.getElementById('saveTransactionBtn').addEventListener('click', () => this.saveTransaction());
+                document.getElementById('deleteTransactionBtn').addEventListener('click', () => this.deleteTransaction());
+                
+                // Filters
+                document.getElementById('searchInput').addEventListener('input', () => this.filterTransactions());
+                document.getElementById('typeFilter').addEventListener('change', () => this.filterTransactions());
+                document.getElementById('categoryFilter').addEventListener('change', () => this.filterTransactions());
+                document.getElementById('dateFilter').addEventListener('change', () => this.filterTransactions());
+                
+                // Category options based on type
+                document.getElementById('transactionType').addEventListener('change', (e) => {
+                    this.populateCategoryOptions(e.target.value);
+                });
+
+                // Modal close handler to reset form
+                document.getElementById('addTransactionModal').addEventListener('hidden.bs.modal', () => {
+                    this.resetTransactionForm();
+                });
+            }
+
+            toggleTheme() {
+                document.body.classList.toggle('dark-mode');
+                const icon = document.querySelector('#themeToggle i');
+                if (document.body.classList.contains('dark-mode')) {
+                    icon.classList.remove('fa-moon');
+                    icon.classList.add('fa-sun');
+                    localStorage.setItem('theme', 'dark');
+                } else {
+                    icon.classList.remove('fa-sun');
+                    icon.classList.add('fa-moon');
+                    localStorage.setItem('theme', 'light');
+                }
+                // Re-render charts with appropriate theme
+                this.renderCharts();
+            }
+
+            showPage(pageId) {
+                document.querySelectorAll('.page').forEach(page => {
+                    page.classList.remove('active');
+                });
+                document.getElementById(pageId).classList.add('active');
+                
+                // Update active nav link
+                document.querySelectorAll('.nav-link').forEach(link => {
+                    link.classList.remove('active');
+                });
+                document.querySelector(`[data-page="${pageId}"]`).classList.add('active');
+                
+                // If charts page, make sure charts are rendered
+                if (pageId === 'charts') {
+                    setTimeout(() => this.renderCharts(), 100);
+                }
+            }
+
+            populateCategoryFilters() {
+                const categoryFilter = document.getElementById('categoryFilter');
+                let options = '<option value="">All Categories</option>';
+                
+                // Add income categories
+                this.categories.income.forEach(category => {
+                    options += `<option value="${category}">${category}</option>`;
+                });
+                
+                // Add expense categories
+                this.categories.expense.forEach(category => {
+                    options += `<option value="${category}">${category}</option>`;
+                });
+                
+                categoryFilter.innerHTML = options;
+                this.populateCategoryOptions(); // For the form
+            }
+
+            populateCategoryOptions(type) {
+                const categorySelect = document.getElementById('transactionCategory');
+                let options = '<option value="">Select Category</option>';
+                
+                if (type === 'income') {
+                    this.categories.income.forEach(category => {
+                        options += `<option value="${category}">${category}</option>`;
+                    });
+                } else if (type === 'expense') {
+                    this.categories.expense.forEach(category => {
+                        options += `<option value="${category}">${category}</option>`;
+                    });
+                } else {
+                    // If no type selected, show all categories
+                    this.categories.income.forEach(category => {
+                        options += `<option value="${category}">${category} (Income)</option>`;
+                    });
+                    this.categories.expense.forEach(category => {
+                        options += `<option value="${category}">${category} (Expense)</option>`;
+                    });
+                }
+                
+                categorySelect.innerHTML = options;
+            }
+
+            saveTransaction() {
+                const form = document.getElementById('transactionForm');
+                if (!form.checkValidity()) {
+                    form.reportValidity();
+                    return;
+                }
+
+                const transaction = {
+                    id: document.getElementById('transactionId').value || Date.now().toString(),
+                    type: document.getElementById('transactionType').value,
+                    date: document.getElementById('transactionDate').value,
+                    description: document.getElementById('transactionDescription').value,
+                    category: document.getElementById('transactionCategory').value,
+                    amount: parseFloat(document.getElementById('transactionAmount').value)
+                };
+
+                if (document.getElementById('transactionId').value) {
+                    // Update existing transaction
+                    const index = this.transactions.findIndex(t => t.id === transaction.id);
+                    if (index !== -1) {
+                        this.transactions[index] = transaction;
+                    }
+                } else {
+                    // Add new transaction
+                    this.transactions.push(transaction);
+                }
+
+                this.saveToLocalStorage();
+                this.loadTransactions();
+                this.updateSummary();
+                this.renderCharts();
+
+                // Close modal
+                bootstrap.Modal.getInstance(document.getElementById('addTransactionModal')).hide();
+            }
+
+            deleteTransaction() {
+                const id = document.getElementById('transactionId').value;
+                if (!id) return;
+
+                this.transactions = this.transactions.filter(t => t.id !== id);
+                this.saveToLocalStorage();
+                this.loadTransactions();
+                this.updateSummary();
+                this.renderCharts();
+
+                // Close modal
+                bootstrap.Modal.getInstance(document.getElementById('addTransactionModal')).hide();
+            }
+
+            editTransaction(id) {
+                const transaction = this.transactions.find(t => t.id === id);
+                if (!transaction) return;
+
+                document.getElementById('transactionId').value = transaction.id;
+                document.getElementById('transactionType').value = transaction.type;
+                document.getElementById('transactionDate').value = transaction.date;
+                document.getElementById('transactionDescription').value = transaction.description;
+                document.getElementById('transactionCategory').value = transaction.category;
+                document.getElementById('transactionAmount').value = transaction.amount;
+
+                this.populateCategoryOptions(transaction.type);
+                document.getElementById('deleteTransactionBtn').style.display = 'block';
+
+                const modal = new bootstrap.Modal(document.getElementById('addTransactionModal'));
+                modal.show();
+            }
+
+            resetTransactionForm() {
+                document.getElementById('transactionForm').reset();
+                document.getElementById('transactionId').value = '';
+                document.getElementById('deleteTransactionBtn').style.display = 'none';
+                this.populateCategoryOptions();
+            }
+
+            loadTransactions() {
+                this.renderTransactionTable();
+                this.renderRecentTransactions();
+            }
+
+            renderTransactionTable() {
+                const tbody = document.querySelector('#transactionsTable tbody');
+                tbody.innerHTML = '';
+
+                this.transactions.forEach(transaction => {
+                    const row = document.createElement('tr');
+                    row.classList.add('transaction-item');
+                    row.innerHTML = `
+                        <td>${new Date(transaction.date).toLocaleDateString()}</td>
+                        <td>${transaction.description}</td>
+                        <td>${transaction.category}</td>
+                        <td class="${transaction.type === 'income' ? 'text-success' : 'text-danger'}">
+                            ${transaction.type === 'income' ? '+' : '-'}$${transaction.amount.toFixed(2)}
+                        </td>
+                        <td>
+                            <span class="badge ${transaction.type === 'income' ? 'bg-success' : 'bg-danger'}">
+                                ${transaction.type}
+                            </span>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary" onclick="financeTracker.editTransaction('${transaction.id}')">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            }
+
+            renderRecentTransactions() {
+                const tbody = document.querySelector('#recentTransactions tbody');
+                tbody.innerHTML = '';
+
+                // Get recent transactions (last 5)
+                const recentTransactions = [...this.transactions]
+                    .sort((a, b) => new Date(b.date) - new Date(a.date))
+                    .slice(0, 5);
+
+                recentTransactions.forEach(transaction => {
+                    const row = document.createElement('tr');
+                    row.classList.add('transaction-item');
+                    row.innerHTML = `
+                        <td>${new Date(transaction.date).toLocaleDateString()}</td>
+                        <td>${transaction.description}</td>
+                        <td>${transaction.category}</td>
+                        <td class="${transaction.type === 'income' ? 'text-success' : 'text-danger'}">
+                            ${transaction.type === 'income' ? '+' : '-'}$${transaction.amount.toFixed(2)}
+                        </td>
+                        <td>
+                            <span class="badge ${transaction.type === 'income' ? 'bg-success' : 'bg-danger'}">
+                                ${transaction.type}
+                            </span>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            }
+
+            filterTransactions() {
+                const searchText = document.getElementById('searchInput').value.toLowerCase();
+                const typeFilter = document.getElementById('typeFilter').value;
+                const categoryFilter = document.getElementById('categoryFilter').value;
+                const dateFilter = document.getElementById('dateFilter').value;
+
+                const filteredTransactions = this.transactions.filter(transaction => {
+                    // Search filter
+                    if (searchText && !transaction.description.toLowerCase().includes(searchText)) {
+                        return false;
+                    }
+                    
+                    // Type filter
+                    if (typeFilter && transaction.type !== typeFilter) {
+                        return false;
+                    }
+                    
+                    // Category filter
+                    if (categoryFilter && transaction.category !== categoryFilter) {
+                        return false;
+                    }
+                    
+                    // Date filter
+                    if (dateFilter) {
+                        const transactionDate = new Date(transaction.date);
+                        const today = new Date();
+                        const pastDate = new Date();
+                        pastDate.setDate(today.getDate() - parseInt(dateFilter));
+                        
+                        if (transactionDate < pastDate) {
+                            return false;
+                        }
+                    }
+                    
+                    return true;
+                });
+
+                const tbody = document.querySelector('#transactionsTable tbody');
+                tbody.innerHTML = '';
+
+                filteredTransactions.forEach(transaction => {
+                    const row = document.createElement('tr');
+                    row.classList.add('transaction-item');
+                    row.innerHTML = `
+                        <td>${new Date(transaction.date).toLocaleDateString()}</td>
+                        <td>${transaction.description}</td>
+                        <td>${transaction.category}</td>
+                        <td class="${transaction.type === 'income' ? 'text-success' : 'text-danger'}">
+                            ${transaction.type === 'income' ? '+' : '-'}$${transaction.amount.toFixed(2)}
+                        </td>
+                        <td>
+                            <span class="badge ${transaction.type === 'income' ? 'bg-success' : 'bg-danger'}">
+                                ${transaction.type}
+                            </span>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary" onclick="financeTracker.editTransaction('${transaction.id}')">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            }
+
+            updateSummary() {
+                const { totalIncome, totalExpense, balance } = this.calculateSummary();
+                
+                document.getElementById('totalIncome').textContent = `$${totalIncome.toFixed(2)}`;
+                document.getElementById('totalExpense').textContent = `$${totalExpense.toFixed(2)}`;
+                document.getElementById('totalBalance').textContent = `$${balance.toFixed(2)}`;
+                
+                document.getElementById('sidebarIncome').textContent = `$${totalIncome.toFixed(2)}`;
+                document.getElementById('sidebarExpense').textContent = `$${totalExpense.toFixed(2)}`;
+                document.getElementById('sidebarBalance').textContent = `$${balance.toFixed(2)}`;
+            }
+
+            calculateSummary() {
+                const totalIncome = this.transactions
+                    .filter(t => t.type === 'income')
+                    .reduce((sum, t) => sum + t.amount, 0);
+                
+                const totalExpense = this.transactions
+                    .filter(t => t.type === 'expense')
+                    .reduce((sum, t) => sum + t.amount, 0);
+                
+                const balance = totalIncome - totalExpense;
+                
+                return { totalIncome, totalExpense, balance };
+            }
+
+            renderCharts() {
+                this.renderCategoryChart();
+                this.renderTrendChart();
+                this.renderExpensePieChart();
+                this.renderIncomeExpenseChart();
+                this.renderMonthlyTrendChart();
+            }
+
+            renderCategoryChart() {
+                const ctx = document.getElementById('categoryChart').getContext('2d');
+                
+                // Group expenses by category
+                const expensesByCategory = {};
+                this.transactions
+                    .filter(t => t.type === 'expense')
+                    .forEach(t => {
+                        if (!expensesByCategory[t.category]) {
+                            expensesByCategory[t.category] = 0;
+                        }
+                        expensesByCategory[t.category] += t.amount;
+                    });
+                
+                const categories = Object.keys(expensesByCategory);
+                const amounts = Object.values(expensesByCategory);
+                
+                // Check if chart already exists and destroy it
+                if (window.categoryChartInstance) {
+                    window.categoryChartInstance.destroy();
+                }
+                
+                window.categoryChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: categories,
+                        datasets: [{
+                            label: 'Expenses by Category',
+                            data: amounts,
+                            backgroundColor: [
+                                'rgba(255, 99, 132, 0.7)',
+                                'rgba(54, 162, 235, 0.7)',
+                                'rgba(255, 206, 86, 0.7)',
+                                'rgba(75, 192, 192, 0.7)',
+                                'rgba(153, 102, 255, 0.7)',
+                                'rgba(255, 159, 64, 0.7)'
+                            ],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return '$' + value;
+                                    }
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        }
+                    }
+                });
+            }
+
+            renderTrendChart() {
+                const ctx = document.getElementById('trendChart').getContext('2d');
+                
+                // Group by month
+                const monthlyData = {};
+                this.transactions.forEach(t => {
+                    const date = new Date(t.date);
+                    const monthYear = `${date.getFullYear()}-${date.getMonth() + 1}`;
+                    
+                    if (!monthlyData[monthYear]) {
+                        monthlyData[monthYear] = { income: 0, expense: 0 };
+                    }
+                    
+                    if (t.type === 'income') {
+                        monthlyData[monthYear].income += t.amount;
+                    } else {
+                        monthlyData[monthYear].expense += t.amount;
+                    }
+                });
+                
+                const months = Object.keys(monthlyData).sort();
+                const incomeData = months.map(m => monthlyData[m].income);
+                const expenseData = months.map(m => monthlyData[m].expense);
+                
+                // Format month labels for display
+                const monthLabels = months.map(m => {
+                    const [year, month] = m.split('-');
+                    return new Date(year, month - 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+                });
+                
+                // Check if chart already exists and destroy it
+                if (window.trendChartInstance) {
+                    window.trendChartInstance.destroy();
+                }
+                
+                window.trendChartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: monthLabels,
+                        datasets: [
+                            {
+                                label: 'Income',
+                                data: incomeData,
+                                borderColor: 'rgba(75, 192, 192, 1)',
+                                backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                                tension: 0.1,
+                                fill: true
+                            },
+                            {
+                                label: 'Expenses',
+                                data: expenseData,
+                                borderColor: 'rgba(255, 99, 132, 1)',
+                                backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                                tension: 0.1,
+                                fill: true
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return '$' + value;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            renderExpensePieChart() {
+                const ctx = document.getElementById('expensePieChart').getContext('2d');
+                
+                // Group expenses by category
+                const expensesByCategory = {};
+                this.transactions
+                    .filter(t => t.type === 'expense')
+                    .forEach(t => {
+                        if (!expensesByCategory[t.category]) {
+                            expensesByCategory[t.category] = 0;
+                        }
+                        expensesByCategory[t.category] += t.amount;
+                    });
+                
+                const categories = Object.keys(expensesByCategory);
+                const amounts = Object.values(expensesByCategory);
+                
+                // Check if chart already exists and destroy it
+                if (window.expensePieChartInstance) {
+                    window.expensePieChartInstance.destroy();
+                }
+                
+                window.expensePieChartInstance = new Chart(ctx, {
+                    type: 'pie',
+                    data: {
+                        labels: categories,
+                        datasets: [{
+                            data: amounts,
+                            backgroundColor: [
+                                'rgba(255, 99, 132, 0.7)',
+                                'rgba(54, 162, 235, 0.7)',
+                                'rgba(255, 206, 86, 0.7)',
+                                'rgba(75, 192, 192, 0.7)',
+                                'rgba(153, 102, 255, 0.7)',
+                                'rgba(255, 159, 64, 0.7)',
+                                'rgba(199, 199, 199, 0.7)',
+                                'rgba(83, 102, 255, 0.7)'
+                            ],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'right'
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const label = context.label || '';
+                                        const value = context.raw || 0;
+                                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                        const percentage = ((value / total) * 100).toFixed(2);
+                                        return `${label}: $${value.toFixed(2)} (${percentage}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            renderIncomeExpenseChart() {
+                const ctx = document.getElementById('incomeExpenseChart').getContext('2d');
+                
+                const { totalIncome, totalExpense } = this.calculateSummary();
+                
+                // Check if chart already exists and destroy it
+                if (window.incomeExpenseChartInstance) {
+                    window.incomeExpenseChartInstance.destroy();
+                }
+                
+                window.incomeExpenseChartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Income', 'Expenses'],
+                        datasets: [{
+                            data: [totalIncome, totalExpense],
+                            backgroundColor: [
+                                'rgba(75, 192, 192, 0.7)',
+                                'rgba(255, 99, 132, 0.7)'
+                            ],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom'
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const label = context.label || '';
+                                        const value = context.raw || 0;
+                                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                        const percentage = ((value / total) * 100).toFixed(2);
+                                        return `${label}: $${value.toFixed(2)} (${percentage}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            renderMonthlyTrendChart() {
+                const ctx = document.getElementById('monthlyTrendChart').getContext('2d');
+                
+                // Group by month and calculate balance
+                const monthlyData = {};
+                this.transactions.forEach(t => {
+                    const date = new Date(t.date);
+                    const monthYear = `${date.getFullYear()}-${date.getMonth() + 1}`;
+                    
+                    if (!monthlyData[monthYear]) {
+                        monthlyData[monthYear] = { income: 0, expense: 0, balance: 0 };
+                    }
+                    
+                    if (t.type === 'income') {
+                        monthlyData[monthYear].income += t.amount;
+                        monthlyData[monthYear].balance += t.amount;
+                    } else {
+                        monthlyData[monthYear].expense += t.amount;
+                        monthlyData[monthYear].balance -= t.amount;
+                    }
+                });
+                
+                const months = Object.keys(monthlyData).sort();
+                const balanceData = months.map(m => monthlyData[m].balance);
+                
+                // Format month labels for display
+                const monthLabels = months.map(m => {
+                    const [year, month] = m.split('-');
+                    return new Date(year, month - 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+                });
+                
+                // Check if chart already exists and destroy it
+                if (window.monthlyTrendChartInstance) {
+                    window.monthlyTrendChartInstance.destroy();
+                }
+                
+                window.monthlyTrendChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: monthLabels,
+                        datasets: [{
+                            label: 'Monthly Balance',
+                            data: balanceData,
+                            backgroundColor: function(context) {
+                                const value = context.raw;
+                                return value >= 0 ? 'rgba(75, 192, 192, 0.7)' : 'rgba(255, 99, 132, 0.7)';
+                            },
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return '$' + value;
+                                    }
+                                }
+                            }
+                        },
+                        plugins: {
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const value = context.raw;
+                                        return `Balance: $${value.toFixed(2)}`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            saveToLocalStorage() {
+                localStorage.setItem('transactions', JSON.stringify(this.transactions));
+            }
+
+            // Async function to simulate fetching exchange rates (mock)
+            async getExchangeRates() {
+                // Simulate API call delay
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                // Return mock data
+                return {
+                    USD: 1,
+                    EUR: 0.85,
+                    GBP: 0.75,
+                    JPY: 110.50
+                };
+            }
+        }
+
+        // Initialize the application
+        const financeTracker = new FinanceTracker();
+
+        // Load saved theme
+        document.addEventListener('DOMContentLoaded', function() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-mode');
+                const icon = document.querySelector('#themeToggle i');
+                icon.classList.remove('fa-moon');
+                icon.classList.add('fa-sun');
+            }
+            
+            // Set current date as default for new transactions
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('transactionDate').value = today;
+            
+            // Simulate fetching exchange rates
+            financeTracker.getExchangeRates().then(rates => {
+                console.log('Exchange rates loaded:', rates);
+            });
+        });
+    </script>
+</body>
+</html>
